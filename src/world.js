@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {V,pi,tau,mix,sat,ramp,group,mesh,oval,mat,shadow,bake,wheel,band,loft,gold,ivory,flower,paint} from './parts.js'
 import {companions} from './companions.js'
-import {makeRig,byId} from './moves.js'
+import {makeRig,byId,moves} from './moves.js'
 
 function plinth(p){
  const g=group(p)
@@ -86,7 +86,35 @@ export async function world(canvas){
   }
   return {lamb:project(friends.left,.66),bag:project(friends.right,.544),w:W,h:H,x:W*.5,y:origin*H,unit:units*view.scale,base,top:base-h*units,zoom:view.scale}
  }
- function preview(id,clothing=style,accessory=hat){
+ let guestMap=null,version=0
+ function useFace(source){
+  const v=++version
+  if(guestMap){guestMap.dispose();guestMap.image.width=1;guestMap=null}
+  if(source){
+   guestMap=new T.CanvasTexture(source)
+   guestMap.colorSpace=T.SRGBColorSpace;guestMap.anisotropy=4
+  }
+  model.traverse(m=>{
+   if(m.isMesh&&m.material.userData.portrait)m.material.map=guestMap||atlas
+  })
+  return v
+ }
+ async function portraits(v){
+  // Render the visitor's own poses and wardrobe entirely in memory.
+  const sheet=document.createElement('canvas');sheet.width=800;sheet.height=960
+  const ctx=sheet.getContext('2d')
+  const poses=moves.map(m=>[m.id,0,0]).concat([0,1,2,3].map(k=>['',k,0]),[0,1,2,3].map(h=>['',0,h]))
+  for(let i=0;i<poses.length;i++){
+   if(v!==version)return null
+   preview(...poses[i],ctx,i)
+   if(i%5===4||i===poses.length-1){
+    deck.visible=true;rig.dress(style,hat);resize(W,H,dpr)
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+   }
+  }
+  return v===version?sheet.toDataURL('image/webp',.9):null
+ }
+ function preview(id,clothing=style,accessory=hat,target,index){
   const box=196
   renderer.setSize(box,box,false)
   deck.visible=false;model.rotation.y=id==='sebae'?-.84:id==='bow'?-.49:id==='deep'?-.88:-.154
@@ -97,6 +125,7 @@ export async function world(canvas){
   if(low)cam.position.x-=id==='sebae'?.698:.96
   if(id==='flip')frame(.21,1,1.12,5.17,1)
   renderer.render(scene,cam)
+  if(target){target.drawImage(canvas,index%5*160,Math.floor(index/5)*160,160,160);return}
   const img=canvas.toDataURL()
   deck.visible=true;rig.dress(style,hat)
   resize(W,H,dpr)
@@ -120,6 +149,6 @@ export async function world(canvas){
  }
  function dress(k,h){style=k;hat=h;rig.dress(k,h)}
  function night(on){sky.color.setHex(on?0xcbdcff:0xfff8ef);key.color.setHex(on?0xffe1cb:0xfff1df);rim.color.setHex(on?0x9eadff:0xffe0b7);rim.intensity=on?3.45:2.1}
- return {tap:friends.tap,resize,draw,view,preview,dress,night,photograph,
+ return {useFace,portraits,tap:friends.tap,resize,draw,view,preview,dress,night,photograph,
  reset(){view.targetElev=.142;view.targetScale=1;view.targetYaw=Math.round(view.yaw/tau)*tau}}
 }

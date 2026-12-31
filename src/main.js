@@ -1,3 +1,4 @@
+import {portraitDialog} from './portrait.js'
 import {world} from './world.js'
 import {moves,byId} from './moves.js'
 import {fabrics} from './costumes.js'
@@ -13,6 +14,39 @@ const touch=matchMedia('(pointer: coarse)').matches
 const fx=ui.canvas.getContext('2d')
 let game,view,layout,clock=0,prev=0,burst,move='',elapsed=0,progress=0,queue=[],sequence=[],paused=false,cycle=false,speed=1
 let outfit=0,hat=0,night=false,sound=false,look=0,noticeTimer,greetingTime=Infinity,drawn='',cardText='새해 복 많이 받으세요!',editing=false
+const guest={active:false,name:''}
+let portraitRev=0
+function changePortrait(source,name=''){
+ const rev=++portraitRev
+ guest.active=!!source;guest.name=name
+ reset()
+ const host=guest.active?(name?name+'의':'나의'):'용훈이의'
+ $('#host').textContent=host
+ $('#host').style.fontSize=host.length>5?'.405em':'.56em'
+ $('.logo').setAttribute('aria-label',host+' 2027 새해인사')
+ $('#face span').textContent=guest.active?'얼굴 변경':'내 얼굴'
+ $('#face').classList.toggle('selected',guest.active)
+ $('.camera span').textContent=guest.active?'사진 찍기':'사진 · 영상'
+ $('#take').setAttribute('aria-label',guest.active?'사진 찍기':'사진과 영상')
+ $('#take').title=guest.active?'나만의 연하장':'연하장 만들기와 인사 영상'
+ $('#stage').setAttribute('aria-label',(guest.active?'내':'용훈이')+' 3D 캐릭터. 드래그나 방향키로 돌리고 휠이나 두 손가락으로 확대하세요.')
+ document.body.classList.toggle('guest',guest.active)
+ document.body.style.removeProperty('--my-poses')
+ cardText=normal
+ const version=game.useFace(source)
+ if(source){
+  document.body.classList.add('fitting')
+  game.portraits(version).then(pics=>{
+   if(!pics||rev!==portraitRev)return
+   document.body.style.setProperty('--my-poses','url("'+pics+'")')
+   document.body.classList.remove('fitting')
+  }).catch(()=>{if(rev===portraitRev)document.body.classList.remove('fitting')})
+  speak(name?name+'의 새해 인사!':'나의 새해 인사!',2.5)
+ }else{
+  document.body.classList.remove('fitting')
+  notice('내 사진과 이름을 지웠어요.')
+ }
+}
 const normal='새해 복 많이 받으세요!'
 const seen=new Set()
 try{for(const id of JSON.parse(localStorage.getItem('yh-2027-moves')||'[]'))if(byId[id])seen.add(id)}catch{}
@@ -140,7 +174,7 @@ function tick(now){
 
 function openWardrobe(){
  const tiles=(name,k,names,selected)=>names.map((txt,i)=>'<button data-'+name+'="'+i+'" class="'+(selected===i?'chosen':'')+'" aria-pressed="'+(selected===i)+'">'+thumb(k+i)+txt+'</button>').join('')
- panel('용훈이의 옷장','wardrobe',
+ panel(guest.active?'나의 옷장':'용훈이의 옷장','wardrobe',
  '<h3>의상</h3><div class="picker">'+tiles('wear',20,fabrics.map(f=>f.name),outfit)+'</div>'+
  '<h3>소품</h3><div class="picker">'+tiles('hat',24,['기본','갓','선글라스','고양이 귀'],hat)+'</div>'+
  '<div class="line"><button class="option" id="shuffle">'+icon('dice')+'랜덤</button><button class="primary" id="apply">입고 놀기</button></div>')
@@ -237,10 +271,10 @@ function takePhoto(){
  panel('나만의 연하장','card','<button class="film-link" id="seeMovie">'+icon('play')+'새해 영상 보기</button><canvas id="postcard" width="1080" height="1350"></canvas>'+
  '<div id="letter"><label for="greeting">새해 인사</label><input id="greeting" type="text" maxlength="48" autocomplete="off"></div>'+
  '<div class="line"><button class="option" id="retake">'+icon('reset')+'다시 찍기</button><button class="primary" id="save">'+icon('save')+'사진 저장</button></div><p id="result" class="small"></p>')
- $('#seeMovie').onclick=movie
+ $('#seeMovie').onclick=movie;$('#seeMovie').hidden=guest.active
  const entry=$('#greeting'),cv=$('#postcard')
  entry.value=cardText
- const paint=postcard(cv,shot,night,clock,move,progress)
+ const paint=postcard(cv,shot,night,clock,move,progress,guest.active?guest.name:'용훈')
  const save=$('#save')
  save.disabled=true
  async function update(){
@@ -253,7 +287,7 @@ function takePhoto(){
  const data=()=>new Promise(resolve=>cv.toBlob(resolve,'image/png'))
  save.onclick=async()=>{
   const blob=await data(),a=document.createElement('a')
-  a.href=URL.createObjectURL(blob);a.download='용훈이의_2027_새해인사.png'
+  a.href=URL.createObjectURL(blob);a.download=guest.active?'나의_2027_새해인사.png':'용훈이의_2027_새해인사.png'
   document.body.appendChild(a);a.click();a.remove()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   $('#result').textContent='저장 창이 열리지 않으면 아래 사진을 길게 눌러 저장하세요.'
@@ -272,7 +306,7 @@ function takePhoto(){
  }catch{}
 }
 function help(){
- panel('이렇게 놀아 보세요','help','<ul class="how"><li><b>한 바퀴 돌려 보기</b>화면을 끌어 돌리고, 휠이나 두 손가락으로 크기를 바꿔 보세요. 용훈이를 톡 누르면 손을 흔들어요.</li><li><b>꼬마 양과 복주머니</b>양을 눌러 함께 뛰고, 복주머니에서 뽑은 덕담을 연하장에 담을 수 있어요.</li><li><b>나만의 안무 만들기</b>더보기에서 이어 붙이기를 켜고 동작을 차례로 고르세요. 같은 동작도 여러 번 담을 수 있어요.</li><li><b>딱 그 순간을 남기기</b>동작 중 일시 정지를 누른 뒤 사진을 찍어 보세요. 문구는 48자까지 쓸 수 있어요. ‘새해 영상 보기’에서 16.5초짜리 인사 영상도 저장할 수 있어요.</li><li class="small">방향키로 회전 · 숫자 1~5로 동작 · 스페이스로 일시 정지 · R로 초기화</li></ul>')
+ panel('이렇게 놀아 보세요','help','<ul class="how"><li><b>내 얼굴로 놀기</b>내 얼굴에서 사진을 고르고 노란 선에 눈을 맞추세요. 얼굴 변경에서 지우거나 페이지를 닫으면 사진이 사라져요.</li><li><b>한 바퀴 돌려 보기</b>화면을 끌어 돌리고, 휠이나 두 손가락으로 크기를 바꿔 보세요. 캐릭터를 톡 누르면 손을 흔들어요.</li><li><b>꼬마 양과 복주머니</b>양을 눌러 함께 뛰고, 복주머니에서 뽑은 덕담을 연하장에 담을 수 있어요.</li><li><b>나만의 안무 만들기</b>더보기에서 이어 붙이기를 켜고 동작을 차례로 고르세요. 같은 동작도 여러 번 담을 수 있어요.</li><li><b>딱 그 순간을 남기기</b>동작 중 일시 정지를 누른 뒤 사진을 찍어 보세요. 문구는 48자까지 쓸 수 있어요. 용훈이 모드의 ‘새해 영상 보기’에서 인사 영상도 저장할 수 있어요.</li><li class="small">방향키로 회전 · 숫자 1~5로 동작 · 스페이스로 일시 정지 · R로 초기화</li></ul>')
 }
 function reset(){
  stopMove();speed=1;sequence=[];outfit=hat=0;look=0;burst=null;game.reset();setNight(false);game.dress(0,0)
@@ -340,6 +374,7 @@ async function start(){
  game=await world(ui.stage);view=game.view;resize();tick(performance.now())
  window.addEventListener('resize',resize)
  $('#sound').onclick=toggleMusic;$('#reset').onclick=reset;$('#night').onclick=()=>setNight(!night)
+ $('#face').onclick=()=>portraitDialog({panel,close,apply:changePortrait,restore:()=>changePortrait(null),current:guest})
  $('#outfit').onclick=openWardrobe;$('#more').onclick=openMoves
  $('#lamb').onclick=()=>{game.tap('lamb',clock);fire(layout.lamb.x,layout.lamb.y,'love');play('rich');speak('올해는 다 잘될 거양!',3.2)}
  $('#bag').onclick=fortune;$('#help').onclick=help;$('#take').onclick=takePhoto

@@ -107,6 +107,7 @@ function faceMesh(parent,atlas){
 }
 function meshSurface(p,texture,v,u,f,crownShade){
  const finish=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,toneMapped:false})
+ finish.userData.portrait=true
  finish.onBeforeCompile=shader=>{
   shader.vertexShader='attribute vec3 hairTone; varying vec3 tone;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n tone=hairTone;')
   shader.fragmentShader='varying vec3 tone;\n'+shader.fragmentShader.replace('#include <map_fragment>','diffuseColor *= texture2D(map, vMapUv, -0.72); diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - tone.z), vec3(tone.y, tone.y*.96, tone.y*1.12),tone.x);')

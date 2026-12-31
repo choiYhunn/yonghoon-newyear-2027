@@ -37,7 +37,7 @@ function flower(ctx,x,y,r){
  ctx.fillStyle="#ffdc77";ctx.beginPath();ctx.arc(0,0,.33*r,0,Math.PI*2);ctx.fill()
  ctx.restore()
 }
-export function postcard(canvas,figure,night,clock,move,t){
+export function postcard(canvas,figure,night,clock,move,t,signature="용훈"){
  const ctx=canvas.getContext('2d')
  const fx=document.createElement('canvas');fx.width=1080;fx.height=1350
  const wait=Promise.all([sky(night),document.fonts.ready])
@@ -58,7 +58,7 @@ export function postcard(canvas,figure,night,clock,move,t){
   flower(ctx,420,104,17);flower(ctx,660,104,17)
   const lines=split(msg,17),size=lines.length===1?86:lines.length===2?63:48
   lines.forEach((str,i)=>writing(ctx,str,221+(i-(lines.length-1)/2)*size*1.12,size,night))
-  writing(ctx,'용훈 드림',1251,43,night)
+  writing(ctx,signature?signature+' 드림':'행복한 2027년',1251,43,night)
   ctx.restore()
  }
 }
