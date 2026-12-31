@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {V,pi,tau,mix,sat,ramp,group,mesh,mat,oval,shadow,bake,wheel,band,loft,tube,gold,ivory,flower,paint} from './parts.js'
 
-function sheep(p){
+export function sheep(p){
  const cream=0xfff6e1,rose=0xff8c7c,skin=0xf1bc89,brown=0x462028,red=0xd1212e
  const coat=group(p)
  oval(coat,cream,0,.45,0,.376,.335,.315)
@@ -46,7 +46,7 @@ function sheep(p){
  oval(head,brown,0,-.094,.423,.029,.018,.012)
  return bake(head)
 }
-function fortuneBag(p){
+export function fortuneBag(p){
  const c=mat(0xcd1225,{roughness:.478})
  const root=group(p)
  loft(root,c,[[.002,.001],[.018,.319,.222],[.067,.421,.321],[.146,.467,.35],[.322,.477,.371],[.477,.406,.32],[.58,.282,.241],[.674,.218,.166],[.787,.301,.233],[.893,.35,.272],[.92,.314,.239],[.795,.16,.101],[.681,.001]],60,.052)

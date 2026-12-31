@@ -1,5 +1,7 @@
 import {V,pi,tau,mix,sat,ramp,group,loft,skin,oval} from './parts.js'
 import {memes,createProps} from './memes.js'
+import {act,encore} from './encore.js'
+import {stageProps} from './stage-props.js'
 import {makeHead} from './head.js'
 import {tailor} from './costumes.js'
 const {sin,cos,abs,max,min,acos,sqrt}=Math
@@ -21,7 +23,8 @@ export const moves=[
  {id:'rich',name:'돈벼락',sec:3.6,sample:.51,line:'통장에 복이 쏟아진다!',fx:'coin'},
  {id:'robot',name:'로봇 춤',sec:4.5,sample:.4,line:'행복 충전 완료!',fx:'note'},
  {id:'flip',name:'공중제비',sec:2.4,sample:.51,line:'힘차게 출발해요!',fx:'star'},
- {id:'swing',name:'풍차 돌리기',sec:3.7,sample:.33,line:'행운을 몰고 왔어요!',fx:'gold'}
+ {id:'swing',name:'풍차 돌리기',sec:3.7,sample:.33,line:'행운을 몰고 왔어요!',fx:'gold'},
+ ...encore
 ]
 export const byId=Object.fromEntries(moves.map(m=>[m.id,m]))
 function flex(part,from,to,L){
@@ -53,7 +56,7 @@ export function makeRig(parent,atlas){
  const head=makeHead(body,atlas)
  const sides=[-1,1].map(side=>({side,upper:group(body),lower:group(body),glove:group(body),thigh:group(g),shin:group(g),foot:group(g)}))
  const sets={}
- const extras=createProps(body,sides,rotor)
+ const extras=createProps(body,sides,rotor),stage=stageProps(body,sides,rotor)
  let hat=0
  function dress(k,h){
   sets[k]??=tailor(body,sides,k)
@@ -70,7 +73,7 @@ export function makeRig(parent,atlas){
   let hand=s=>V(.108*s,.515+s*.045,.502-s*.069)
   let pole=s=>V(s,-.79,.016)
   let relax=s=>V(.72*s,.125,.175)
-  let q=env
+  let q=env,scene
   switch(id){
    case 'bow':
    case 'deep':
@@ -186,7 +189,12 @@ export function makeRig(parent,atlas){
     ry=.187*sin(a*2)*q;rz=.11*sin(a*2)*q;hy=.174*cos(a)*q
     hand=s=>V(s*(.995+.45*cos(a*1.5*s)),1.1+.958*sin(a*1.5*s),.45)
     break
-   default:q=0
+   default:
+    if(p?.genre){
+     scene=act(id,t,q,a)
+     ;({dx,dy,dz,rx,ry,rz,hx,hy,hz,turn,thighA,shinA,step,spread,closed,hand,pole}=scene)
+     hy+=look
+    }else q=0
   }
   const baseHeight=.177+.49*cos(shinA)+.514*cos(thighA)
   rotor.rotation.y=turn
@@ -195,8 +203,8 @@ export function makeRig(parent,atlas){
   body.rotation.set(rx,ry,rz,'YXZ')
   head.root.rotation.set(hx,hy,hz,'YXZ')
   const cycle=(clock+1.31)%4.44
-  head.close(max(closed,1-ramp(0,.105,abs(cycle-.18))))
-  head.wear(ears>.4?3:hat)
+  head.close(max(closed,(p?.genre ? .23 : 1)*(1-ramp(0,.105,abs(cycle-.18)))))
+  head.wear(ears>.4?3:q>.51&&scene?.wear!=null?scene.wear:hat)
   for(const b of sides){
    const s=b.side,off=kick*(s===1?1:0)
    const hip=V(.256*s,0,0)
@@ -215,6 +223,7 @@ export function makeRig(parent,atlas){
     ankle.lerp(V(s*(forward?.783:1.097),forward?-.186:-.38,forward?.855:.526),lift)
     footTilt=lift
    }
+   if(scene?.leg)footTilt=q*(scene.leg(s,knee,ankle)||0)
    let raise=max(0,-s*step)
    ankle.y+=raise*.163;ankle.z+=.18*raise;knee.z+=.128*raise
    flex(b.thigh,hip,knee, .51);flex(b.shin,knee,ankle,.49)
@@ -224,6 +233,7 @@ export function makeRig(parent,atlas){
    arm(b,start.lerp(hand(s),q),pole(s),ears,id==='takeL'&&s===-1?q:0)
   }
   extras(id,t,q,sec,dx,dy)
+  stage(id,t,q,a,scene?.prop)
   return {dy,kneel,dx,pitch,q}
  }
  return {pose,dress,rotor}

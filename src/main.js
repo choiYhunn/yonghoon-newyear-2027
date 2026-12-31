@@ -1,6 +1,7 @@
 import {portraitDialog} from './portrait.js'
 import {world} from './world.js'
 import {moves,byId} from './moves.js'
+import {encore,shows} from './encore.js'
 import {fabrics} from './costumes.js'
 import {decorate,icon} from './icons.js'
 import {sparkles} from './effects.js'
@@ -53,11 +54,23 @@ try{for(const id of JSON.parse(localStorage.getItem('yh-2027-moves')||'[]'))if(b
 decorate()
 $('#bubble').appendChild($('#player'))
 ui.music.volume=.48
-const thumb=n=>'<i aria-hidden="true" class="mini" style="--sx:'+n%5*25+'%;--sy:'+Math.floor(n/5)*20+'%"></i>'
+const rows=Math.ceil((moves.length+8)/5)
+document.body.style.setProperty('--sheet-height',rows*100+'%')
+const thumb=n=>'<i aria-hidden="true" class="mini" style="--sx:'+n%5*25+'%;--sy:'+Math.floor(n/5)*100/(rows-1)+'%"></i>'
 function miniButton(m,i,mark=''){
  return '<button data-action="'+m.id+'" aria-label="'+m.name+'">'+thumb(i)+'<span>'+m.name+'</span>'+mark+'</button>'
 }
 $('#more').insertAdjacentHTML('beforebegin',moves.slice(0,5).map((m,i)=>miniButton(m,i)).join(''))
+const moreBadge=document.createElement('b')
+moreBadge.id='new-count';moreBadge.setAttribute('aria-hidden','true')
+$('#more').append(moreBadge)
+function updateBadge(){
+ const left=encore.filter(m=>!seen.has(m.id)).length
+ moreBadge.hidden=!left
+ moreBadge.textContent='+'+left
+ $('#more').setAttribute('aria-label',left?'더보기, 새 동작 '+left+'개 남음':'더보기')
+}
+updateBadge()
 if(touch)html($('#zoomText'),icon('zoom')+'두 손가락으로 확대')
 function notice(text){
  const e=$('#notice');e.textContent=text;e.hidden=false
@@ -127,16 +140,22 @@ function play(id,next=[],loop=false){
  $('#more').classList.toggle('current',!moves.slice(0,5).some(m=>m.id===id))
  $('#now').textContent=byId[id].name+(queue.length?' · '+(queue.length+1)+'개 남음':'')
  html($('#pause'),icon('pause'));$('#pause').setAttribute('aria-label','일시 정지')
+ $('#player i').style.width='0'
  $('#player').hidden=false
 }
 function finished(){
  const unlocked=!seen.has(move)&&seen.size===moves.length-1
  seen.add(move)
+ updateBadge()
  try{localStorage.setItem('yh-2027-moves',JSON.stringify([...seen]))}catch{}
  if(cycle)queue.push(move)
  if(queue.length)play(queue.shift(),queue,cycle)
  else stopMove()
- if(unlocked){speak('모든 동작을 모았어요!',4);fire(layout.x,layout.y*.67,'win')}
+ if(unlocked){
+  if(move)notice('모든 동작을 모았어요!')
+  else speak('모든 동작을 모았어요!',4)
+  fire(layout.x,layout.y*.67,'win')
+ }
 }
 function stopMove(){
  move='';elapsed=progress=0;paused=false;queue=[];cycle=false
@@ -152,6 +171,8 @@ function tick(now){
    elapsed+=dt*speed
    progress=Math.min(1,elapsed/byId[move].sec)
    $('#player i').style.width=progress*100+'%'
+   const scene=byId[move]
+   if(scene.reveal&&progress>=scene.beat&&drawn!==scene.reveal)speak(scene.reveal)
    if(progress>=1)finished()
   }
   if(clock>greetingTime)speak()
@@ -175,8 +196,8 @@ function tick(now){
 function openWardrobe(){
  const tiles=(name,k,names,selected)=>names.map((txt,i)=>'<button data-'+name+'="'+i+'" class="'+(selected===i?'chosen':'')+'" aria-pressed="'+(selected===i)+'">'+thumb(k+i)+txt+'</button>').join('')
  panel(guest.active?'나의 옷장':'용훈이의 옷장','wardrobe',
- '<h3>의상</h3><div class="picker">'+tiles('wear',20,fabrics.map(f=>f.name),outfit)+'</div>'+
- '<h3>소품</h3><div class="picker">'+tiles('hat',24,['기본','갓','선글라스','고양이 귀'],hat)+'</div>'+
+ '<h3>의상</h3><div class="picker">'+tiles('wear',moves.length,fabrics.map(f=>f.name),outfit)+'</div>'+
+ '<h3>소품</h3><div class="picker">'+tiles('hat',moves.length+4,['기본','갓','선글라스','고양이 귀'],hat)+'</div>'+
  '<div class="line"><button class="option" id="shuffle">'+icon('dice')+'랜덤</button><button class="primary" id="apply">입고 놀기</button></div>')
  function wear(k,h){
   outfit=k;hat=h;game.dress(k,h)
@@ -190,30 +211,68 @@ function openWardrobe(){
  $('#apply').onclick=()=>{close();fire(layout.x,layout.y*.88,'dress')}
 }
 
+const genres=[...new Set(encore.map(m=>m.genre))]
+const tabs=['기본','신상',...genres,'전체']
+const firstUp=['grow','envelope','bug','aura','ie','slick','jegi','deploy','phone','fan','logout','cheer']
+const fresh=[...firstUp.map(id=>byId[id]),...encore.filter(m=>!firstUp.includes(m.id))]
+const library=key=>key==='신상'?fresh:key==='기본'?moves.filter(m=>!m.genre):key==='전체'?moves:encore.filter(m=>m.genre===key)
+const tileFor=id=>thumb(moves.indexOf(byId[id]))
+let lastPick=''
 function openMoves(){
+ // Reopening the library always starts with the original 20 moves.
+ let shelf='기본',showing=false
  editing=false
- panel('동작 모음','moves','<div class="line"><span id="progress">해 본 동작 '+seen.size+' / '+moves.length+'</span>'+
+ panel('동작 모음','moves',
+ '<div class="line modebar"><button class="option small" id="stories"></button>'+
+ '<span id="progress">해 본 동작 '+seen.size+' / '+moves.length+'</span>'+
  '<button id="makeSeq" class="option small">이어 붙이기</button></div>'+
+ '<div id="filters" role="group" aria-label="동작 분류">'+tabs.map(k=>'<button data-tab="'+k+'">'+k+'</button>').join('')+'</div>'+
  '<div id="sequence" hidden></div><div class="picker" id="list"></div>'+
- '<div class="line"><label class="small">속도 <select aria-label="동작 속도" id="speed">'+[.5,1,1.5,2].map(v=>'<option value="'+v+'" '+(speed===v?'selected':'')+'>'+v+'배</option>').join('')+
+ '<div class="line playback"><label class="small"><span>속도</span><select aria-label="동작 속도" id="speed">'+[.5,1,1.5,2].map(v=>'<option value="'+v+'" '+(speed===v?'selected':'')+'>'+v+'배</option>').join('')+
  '</select></label><label class="small"><input type="checkbox" id="repeat" '+(cycle?'checked':'')+'>반복</label><button id="run" class="primary"></button></div>')
- const render=()=>{
+ const list=$('#list')
+ const render=(rewind=false)=>{
+  const offset=rewind?0:list.scrollTop
+  const grid=library(shelf)
   $('#makeSeq').classList.toggle('chosen',editing)
   $('#makeSeq').textContent=editing?'한 개씩 보기':'이어 붙이기'
+  $('#stories').classList.toggle('chosen',showing)
+  $('#stories').setAttribute('aria-pressed',showing)
+  html($('#stories'),icon('play')+(showing?'동작 보기':'상황극 '+shows.length))
+  $('#filters').hidden=showing
+  for(const el of $$('[data-tab]'))el.setAttribute('aria-pressed',el.dataset.tab===shelf)
   $('#sequence').hidden=!editing
   html($('#sequence'),sequence.length?sequence.map((id,i)=>'<button data-del="'+i+'" aria-label="'+(i+1)+'번째 '+byId[id].name+' 빼기">'+(i+1)+'. '+byId[id].name+icon('close')+'</button>').join(''):'<p class="small">동작을 차례로 골라 보세요. 최대 8개까지 담을 수 있어요.</p>')
   $('#sequence').scrollLeft=$('#sequence').scrollWidth
-  html($('#list'),moves.map((m,i)=>{
-   const count=sequence.filter(id=>id===m.id).length,tag=editing?count:seen.has(m.id)
-   return miniButton(m,i,tag?'<span class="mark">'+(editing?count:icon('check'))+'</span>':'')
-  }).join(''))
-  html($('#run'),icon(editing?'play':'dice')+(editing?'재생 '+sequence.length+'/8':'랜덤'))
+  list.classList.toggle('stories',showing)
+  if(showing){
+   html(list,shows.map(([name,subtitle,ids],index)=>{
+    const seconds=Math.round(ids.reduce((n,id)=>n+byId[id].sec,0)/speed)
+    return '<button class="episode" data-show="'+index+'" aria-label="'+name+' 재생, '+seconds+'초">'+
+     '<span class="strip">'+ids.slice(0,3).map(tileFor).join('')+'</span><span class="story-name"><strong>'+name+'</strong><small>'+subtitle+'</small></span>'+
+     '<span class="duration">'+icon('play')+seconds+'초</span></button>'
+   }).join(''))
+  }else{
+   html(list,grid.map(m=>{
+    const count=sequence.filter(id=>id===m.id).length,tag=editing?count:seen.has(m.id)
+    return miniButton(m,moves.indexOf(m),tag?'<span class="mark">'+(editing?count:icon('check'))+'</span>':'')
+   }).join(''))
+  }
+  list.scrollTop=offset
+  html($('#run'),icon(editing?'play':'dice')+(editing?'재생 '+sequence.length+'/8':showing?'랜덤 한 편':'랜덤'))
   $('#run').disabled=editing&&!sequence.length
  }
- $('#makeSeq').onclick=()=>{editing=!editing;render()}
+ $('#filters').onclick=e=>{
+  const tab=e.target.closest('[data-tab]')
+  if(tab){shelf=tab.dataset.tab;render(true)}
+ }
+ $('#stories').onclick=()=>{showing=!showing;editing=false;render(true)}
+ $('#makeSeq').onclick=()=>{editing=!editing;showing=false;render()}
  $('#sequence').onclick=e=>{let b=e.target.closest('[data-del]');if(b){sequence.splice(+b.dataset.del,1);render()}}
- const perform=ids=>{const loop=$('#repeat').checked;close();play(ids[0],ids.slice(1),loop)}
- $('#list').onclick=e=>{
+ const perform=ids=>{const loop=$('#repeat').checked;lastPick=ids[0];close();play(ids[0],ids.slice(1),loop)}
+ list.onclick=e=>{
+  const item=e.target.closest('[data-show]')
+  if(item){perform(shows[+item.dataset.show][2]);return}
   const btn=e.target.closest('[data-action]')
   if(!btn)return
   if(editing){
@@ -221,9 +280,16 @@ function openMoves(){
    sequence.push(btn.dataset.action);render()
   }else perform([btn.dataset.action])
  }
- $('#speed').onchange=e=>speed=+e.target.value
- $('#run').onclick=()=>perform(editing?[...sequence]:[moves[Math.floor(Math.random()*moves.length)].id])
- render()
+ $('#speed').onchange=e=>{speed=+e.target.value;if(showing)render()}
+ const pick=items=>items[Math.floor(Math.random()*items.length)]
+ $('#run').onclick=()=>{
+  if(editing)return perform([...sequence])
+  if(showing)return perform(pick(shows.filter(row=>row[2][0]!==lastPick))[2])
+  const pool=library(shelf),unseen=pool.filter(m=>!seen.has(m.id))
+  const eligible=unseen.length?unseen:pool
+  perform([pick(eligible.length>1?eligible.filter(m=>m.id!==lastPick):eligible).id])
+ }
+ render(true)
 }
 const wishes=[
  ['도전운','한 번 더 눌러 본 지원 버튼이 올해의 풍경을 바꿔요.'],
@@ -306,7 +372,7 @@ function takePhoto(){
  }catch{}
 }
 function help(){
- panel('이렇게 놀아 보세요','help','<ul class="how"><li><b>내 얼굴로 놀기</b>내 얼굴에서 사진을 고르고 노란 선에 눈을 맞추세요. 얼굴 변경에서 지우거나 페이지를 닫으면 사진이 사라져요.</li><li><b>한 바퀴 돌려 보기</b>화면을 끌어 돌리고, 휠이나 두 손가락으로 크기를 바꿔 보세요. 캐릭터를 톡 누르면 손을 흔들어요.</li><li><b>꼬마 양과 복주머니</b>양을 눌러 함께 뛰고, 복주머니에서 뽑은 덕담을 연하장에 담을 수 있어요.</li><li><b>나만의 안무 만들기</b>더보기에서 이어 붙이기를 켜고 동작을 차례로 고르세요. 같은 동작도 여러 번 담을 수 있어요.</li><li><b>딱 그 순간을 남기기</b>동작 중 일시 정지를 누른 뒤 사진을 찍어 보세요. 문구는 48자까지 쓸 수 있어요. 용훈이 모드의 ‘새해 영상 보기’에서 인사 영상도 저장할 수 있어요.</li><li class="small">방향키로 회전 · 숫자 1~5로 동작 · 스페이스로 일시 정지 · R로 초기화</li></ul>')
+ panel('이렇게 놀아 보세요','help','<ul class="how"><li><b>내 얼굴로 놀기</b>내 얼굴에서 사진을 고르고 노란 선에 눈을 맞추세요. 얼굴 변경에서 지우거나 페이지를 닫으면 사진이 사라져요.</li><li><b>한 바퀴 돌려 보기</b>화면을 끌어 돌리고, 휠이나 두 손가락으로 크기를 바꿔 보세요. 캐릭터를 톡 누르면 손을 흔들어요.</li><li><b>꼬마 양과 복주머니</b>양을 눌러 함께 뛰고, 복주머니에서 뽑은 덕담을 연하장에 담을 수 있어요.</li><li><b>새 동작 찾기</b>더보기는 항상 기본 동작부터 열려요. 신상을 누르면 새로 추가한 36개를 모아 볼 수 있어요.</li><li><b>상황극 한 편 보기</b>더보기에서 상황극을 눌러 보세요. 여러 동작을 한 이야기로 이어서 보여 줘요. 랜덤은 지금 고른 분류에서 안 본 동작을 먼저 뽑아요.</li><li><b>나만의 안무 만들기</b>더보기에서 이어 붙이기를 켜고 동작을 차례로 고르세요. 같은 동작도 여러 번 담을 수 있어요.</li><li><b>딱 그 순간을 남기기</b>동작 중 일시 정지를 누른 뒤 사진을 찍어 보세요. 문구는 48자까지 쓸 수 있어요. 용훈이 모드의 ‘새해 영상 보기’에서 인사 영상도 저장할 수 있어요.</li><li class="small">방향키로 회전 · 숫자 1~5로 동작 · 스페이스로 일시 정지 · R로 초기화</li></ul>')
 }
 function reset(){
  stopMove();speed=1;sequence=[];outfit=hat=0;look=0;burst=null;game.reset();setNight(false);game.dress(0,0)

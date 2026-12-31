@@ -63,6 +63,7 @@ export async function world(canvas){
   const y0=small?44:Math.min(Math.max(H*.18,W<701?137:113),153)
   let h=4.48+(hat===1?.383:hat===3?.218:0)
   const f=movement.q
+  h+=(byId[id]?.extra||0)*f
   if(id==='flip'||id==='grand')h+=.6*f
   if(id==='rich'||id==='takeL')h+=.205*f
   if(id==='sebae')h-=.36*movement.kneel
@@ -78,7 +79,7 @@ export async function world(canvas){
   frame(view.elev,view.scale,origin,H/units)
   const visible=view.scale<1.45
   friends.left.visible=friends.right.visible=visible
-  const {size}=friends.tick(clock,spacing,view.scale,['dance','disco','takeL','huss','six'].includes(id))
+  const {size}=friends.tick(clock,spacing,view.scale,byId[id]?.fx==='note'||['dance','disco','takeL','huss','six','ie','cheer'].includes(id))
   renderer.render(scene,cam)
   function project(item,y){
     const v=item.position.clone();v.y+=y*size;v.project(cam)
@@ -101,13 +102,13 @@ export async function world(canvas){
  }
  async function portraits(v){
   // Render the visitor's own poses and wardrobe entirely in memory.
-  const sheet=document.createElement('canvas');sheet.width=800;sheet.height=960
+  const sheet=document.createElement('canvas');sheet.width=800;sheet.height=160*Math.ceil((moves.length+8)/5)
   const ctx=sheet.getContext('2d')
   const poses=moves.map(m=>[m.id,0,0]).concat([0,1,2,3].map(k=>['',k,0]),[0,1,2,3].map(h=>['',0,h]))
   for(let i=0;i<poses.length;i++){
    if(v!==version)return null
    preview(...poses[i],ctx,i)
-   if(i%5===4||i===poses.length-1){
+   if(i%4===3||i===poses.length-1){
     deck.visible=true;rig.dress(style,hat);resize(W,H,dpr)
     await new Promise(resolve=>requestAnimationFrame(resolve))
    }
@@ -121,9 +122,9 @@ export async function world(canvas){
   rig.dress(clothing,accessory)
   rig.pose(id,byId[id]?.sample||0,.023)
   const low=id==='sebae'||id==='deep'
-  frame(low?.209:.092,1,low?.775:id==='flip'?.91:.954,low?3.55:id==='bow'?4.51:id==='flip'?5.36:accessory===1?5.18:4.88,1)
+  frame(low?.209:.092,1,low?.775:id==='flip'?.91:.954,low?3.55:id==='bow'?4.51:id==='flip'?5.36:accessory===1?5.18:4.88+(byId[id]?.extra||0),1)
   if(low)cam.position.x-=id==='sebae'?.698:.96
-  if(id==='flip')frame(.21,1,1.12,5.17,1)
+  if(id==='flip')frame(.12,1,.686,5.18,1)
   renderer.render(scene,cam)
   if(target){target.drawImage(canvas,index%5*160,Math.floor(index/5)*160,160,160);return}
   const img=canvas.toDataURL()
@@ -139,7 +140,7 @@ export async function world(canvas){
   podium.scale.x=1
   const p=rig.pose(id,t,clock)
   updateShadow(p)
-  const stretch=(hat===1?.35:hat===3?.2:0)+((id==='flip'||id==='grand')?.69:0)*p.q
+  const stretch=(hat===1?.35:hat===3?.2:0)+((id==='flip'||id==='grand')?.69:byId[id]?.extra||0)*p.q
   frame(view.elev,Math.min(1.035,Math.max(.92,view.scale)),.824+(Math.min(1.035,Math.max(.92,view.scale))-1)*.265,7.92+stretch,ratio)
   friends.left.visible=friends.right.visible=true
   friends.tick(clock,2.81,1,false)
