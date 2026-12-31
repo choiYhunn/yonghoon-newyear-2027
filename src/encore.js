@@ -1,3 +1,4 @@
+import {stuntShows} from './stunts.js'
 import {V,pi,ramp,sat,mix} from './parts.js'
 const {sin,cos,abs,max,pow,floor}=Math
 
@@ -54,6 +55,7 @@ export const encore=Object.entries(acts).flatMap(([genre,rows])=>rows.map(
 ))
 
 export const shows=[
+ ...stuntShows,
  ['세뱃돈 공략법','일단 예의부터 갖추고 봅니다',['sebae','envelope','haul','logout']],
  ['개발자의 새해','올해는 금요일 배포 금지',['coffee','deploy','bug','buffer']],
  ['사원증의 무게','합격부터 첫 월급까지',['interview','scroll','pay','logout']],

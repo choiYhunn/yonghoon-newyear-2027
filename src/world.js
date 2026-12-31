@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {V,pi,tau,mix,sat,ramp,group,mesh,oval,mat,shadow,bake,wheel,band,loft,gold,ivory,flower,paint} from './parts.js'
+import {stuntEffects} from './stunt-fx.js'
 import {companions} from './companions.js'
 import {makeRig,byId,moves} from './moves.js'
 
@@ -19,9 +20,9 @@ function plinth(p){
  shadow(p,-.13,-.208,.016,3.98,3.96,.48,0x506ca5)
  const ground=shadow(p,0,-.008,0,2.48,1.92,.39)
  const feet=[-1,1].map(s=>shadow(p,s*.28,-.005,.096,.758,1.044,.78,0x213750))
- return ({dy,kneel,dx,pitch})=>{
+ return ({dy,kneel,dx,pitch,stunt})=>{
   ground.position.x=dx;ground.material.opacity=.4-.16*sat(dy)
-  for(let f of feet)f.material.opacity=.71*(1-sat(Math.abs(pitch)*3+dy+2*kneel))
+  for(let f of feet)f.material.opacity=.71*(1-sat(Math.abs(pitch)*3+dy+2*kneel+(stunt?.air||0)))
  }
 }
 
@@ -38,10 +39,34 @@ export async function world(canvas){
  const deck=group(scene),podium=group(deck),updateShadow=plinth(podium)
  const model=group(scene);model.scale.set(1.065,1,1.018);const rig=makeRig(model,atlas)
  const friends=companions(deck)
+ const effects=stuntEffects(model)
+ // Delay the two backup dancers by a fraction of a beat. Reuse the live face and wardrobe.
+ const dancers=[]
+ function pose(id,t,clock,look=0,k=style,h=hat){
+  const frame=rig.pose(id,t,clock,look)
+  effects(frame)
+  if(id==='trio'&&!dancers.length){
+   for(let s of [-1,1]){
+    const root=group(model)
+    dancers.push({s,root,rig:makeRig(root,guestMap||atlas)})
+   }
+  }
+  for(const d of dancers){
+   const f=id==='trio'?frame.stunt.fx.flight:0
+   d.root.visible=f>.001
+   if(!d.root.visible)continue
+   d.root.scale.setScalar(.677*f)
+   d.root.position.set(d.s*1.685*f,.05,-.547)
+   d.root.rotation.y=-d.s*.23
+   d.rig.dress(k,h)
+   d.rig.pose('trio',t+d.s*.034*f,clock,look)
+  }
+  return frame
+ }
  const view={yaw:0,elev:.142,scale:1,targetYaw:0,targetElev:.142,targetScale:1}
- let W=1,H=1,bottom=150,dpr=1,units=1,base=0,hat=0,style=0
- function resize(w,h,ratio=window.devicePixelRatio||1,dockHeight=bottom){
-  bottom=dockHeight
+ let W=1,H=1,bottom=150,stuntBar=0,dpr=1,units=1,base=0,hat=0,style=0
+ function resize(w,h,ratio=window.devicePixelRatio||1,dockHeight=bottom,bar=stuntBar){
+  bottom=dockHeight;stuntBar=bar
   W=w;H=h;dpr=Math.min(ratio,2,2080/Math.max(W,H))
   renderer.setSize(Math.round(W*dpr),Math.round(H*dpr),false)
  }
@@ -56,21 +81,22 @@ export async function world(canvas){
   const k=1-Math.exp(-13*dt)
   for(let [key,end] of [['yaw','targetYaw'],['elev','targetElev'],['scale','targetScale']])view[key]=mix(view[key],view[end],k)
   model.rotation.y=view.yaw
-  const movement=rig.pose(id,t,clock,look)
+  const movement=pose(id,t,clock,look)
   updateShadow(movement)
   const small=H<=540
-  const avail=H-bottom-(small?9:W<=700?17:21)
+  const avail=H-bottom-(movement.stunt?stuntBar*movement.q:0)-(small?9:W<=700?17:21)
   const y0=small?44:Math.min(Math.max(H*.18,W<701?137:113),153)
   let h=4.48+(hat===1?.383:hat===3?.218:0)
   const f=movement.q
   h+=(byId[id]?.extra||0)*f
   if(id==='flip'||id==='grand')h+=.6*f
-  if(id==='rich'||id==='takeL')h+=.205*f
+  if(id==='rich'||id==='takeL')h+=.367*f
+  if(id==='lens'&&hat===1)h+=.471*f
   if(id==='sebae')h-=.36*movement.kneel
   const full=(avail-y0)/(h+.424)
   const wideMove=id==='grand'||id==='flip'
   const turning=wideMove?Math.pow(Math.abs(Math.sin(movement.pitch)),.84):0
-  const width=3.64+f*.36+turning*(1.65+(hat===1?.56:hat===3?.32:0))
+  const width=3.64+f*((byId[id]?.width||4)-3.64)+turning*(1.65+(hat===1?.56:hat===3?.32:0))
   units=Math.max(.01,Math.min(full,W/width))
   base=avail-.424*units-Math.max(0,full-units)*(h+.424)*.49
   const spacing=Math.max(1.82,W/(units*2))
@@ -79,13 +105,24 @@ export async function world(canvas){
   frame(view.elev,view.scale,origin,H/units)
   const visible=view.scale<1.45
   friends.left.visible=friends.right.visible=visible
-  const {size}=friends.tick(clock,spacing,view.scale,byId[id]?.fx==='note'||['dance','disco','takeL','huss','six','ie','cheer'].includes(id))
+  const {size}=friends.tick(clock,spacing,view.scale,byId[id]?.fx==='note'||['dance','disco','takeL','huss','six','ie','cheer'].includes(id),movement)
   renderer.render(scene,cam)
   function project(item,y){
     const v=item.position.clone();v.y+=y*size;v.project(cam)
-    return {x:W*(v.x+1)/2,y:H*(1-v.y)/2,r:visible?size*units*view.scale*.66:0}
+    return {x:W*(v.x+1)/2,y:H*(1-v.y)/2,r:visible&&!movement.stunt?size*units*view.scale*.66:0}
   }
-  return {lamb:project(friends.left,.66),bag:project(friends.right,.544),w:W,h:H,x:W*.5,y:origin*H,unit:units*view.scale,base,top:base-h*units,zoom:view.scale}
+  // Track the actual head positions, including the two smaller dancers, after each rotation.
+  const faces=[]
+  if(movement.stunt){
+   const markFace=head=>{
+    const v=V(0,.806,.212).applyMatrix4(head.matrixWorld).project(cam)
+    const scale=V().setFromMatrixScale(head.matrixWorld)
+    faces.push({x:W*(v.x+1)/2,y:H*(1-v.y)/2,r:units*view.scale*.804*scale.y})
+   }
+   markFace(rig.head)
+   for(const d of dancers)if(d.root.visible)markFace(d.rig.head)
+  }
+  return {faces,lamb:project(friends.left,.66),bag:project(friends.right,.544),w:W,h:H,x:W*.5,y:origin*H,unit:units*view.scale,base,top:base-h*units,zoom:view.scale}
  }
  let guestMap=null,version=0
  function useFace(source){
@@ -120,11 +157,20 @@ export async function world(canvas){
   renderer.setSize(box,box,false)
   deck.visible=false;model.rotation.y=id==='sebae'?-.84:id==='bow'?-.49:id==='deep'?-.88:-.154
   rig.dress(clothing,accessory)
-  rig.pose(id,byId[id]?.sample||0,.023)
+  const m=byId[id]
+  const sample=pose(id,m?.sample||0,.023,0,clothing,accessory)
   const low=id==='sebae'||id==='deep'
   frame(low?.209:.092,1,low?.775:id==='flip'?.91:.954,low?3.55:id==='bow'?4.51:id==='flip'?5.36:accessory===1?5.18:4.88+(byId[id]?.extra||0),1)
   if(low)cam.position.x-=id==='sebae'?.698:.96
   if(id==='flip')frame(.12,1,.686,5.18,1)
+  if(id==='grand')frame(.097,1,.942,5.23,1)
+  if(id==='takeL')frame(.108,1,.971,5.187,1)
+  if(m?.stunt){
+   const box=id==='ball'?3.54:id==='launch'?5.815:id==='mill'?4.86:id==='trio'?6.04:id==='ram'?6.72:id==='lens'?6.61:id==='top'?5.56:5.24+m.extra*.943
+   const cy=id==='ball'?sample.center:id==='mill'?1.83:id==='trio'?2.325:id==='top'?2.43:id==='ram'?3.0:box*.51
+   frame(id==='mill'?.395:.093,1,.5+cy/box,box,1)
+   if(id==='ball')cam.position.x+=sample.stunt.x*model.scale.x
+  }
   renderer.render(scene,cam)
   if(target){target.drawImage(canvas,index%5*160,Math.floor(index/5)*160,160,160);return}
   const img=canvas.toDataURL()
@@ -138,12 +184,12 @@ export async function world(canvas){
   renderer.setSize(w,h,false)
   model.rotation.y=view.yaw
   podium.scale.x=1
-  const p=rig.pose(id,t,clock)
+  const p=pose(id,t,clock)
   updateShadow(p)
   const stretch=(hat===1?.35:hat===3?.2:0)+((id==='flip'||id==='grand')?.69:byId[id]?.extra||0)*p.q
   frame(view.elev,Math.min(1.035,Math.max(.92,view.scale)),.824+(Math.min(1.035,Math.max(.92,view.scale))-1)*.265,7.92+stretch,ratio)
   friends.left.visible=friends.right.visible=true
-  friends.tick(clock,2.81,1,false)
+  friends.tick(clock,2.81,1,false,p)
   renderer.render(scene,cam)
   const copy=document.createElement("canvas");copy.width=w;copy.height=h;copy.getContext("2d").drawImage(canvas,0,0)
   resize(W,H,dpr);return copy

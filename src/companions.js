@@ -76,7 +76,7 @@ export function companions(scene){
  const contact=shadow(left,0,.009,0,.98,.817,.61,0x304079)
  lamb.rotation.y=.28;bag.rotation.y=-.24
  let jump=-50,shake=-50
- function tick(time,ratio,zoom,action,freeze=false){
+ function tick(time,ratio,zoom,action,frame=null){
   const off=Math.min(2.38,ratio-.435)
   const size=Math.min(.966,.545+(ratio-1.81)*.436)
   const space=off<1.83?.021:.049
@@ -92,6 +92,36 @@ export function companions(scene){
   bag.position.y=.057+.062*Math.sin(2.15*time)+surprise*.328
   bag.rotation.z=-.082+.053*Math.sin(time*1.83)+surprise*.33*Math.sin(19*time)
   b.material.opacity=.55-bag.position.y*.657
+  left.rotation.z=right.rotation.z=0
+  if(frame?.stunt){
+   const {id,t,stunt}=frame,f=stunt.fx.flight
+   const rush=stunt.fx.rush
+   if(id==='tornado'){
+    // The mascot and the lucky bag swap front and back every half turn.
+    const angle=tau*3*ramp(.201,.843,t)
+    for(const [s,obj] of [[-1,left],[1,right]]){
+     obj.position.set(s*mix(off,1.776,rush)*Math.cos(angle),-.197+rush*(2.347+.934*s*Math.sin(angle*1.5+.13)),space+s*1.182*Math.sin(angle))
+     obj.rotation.z=s*rush*(.616+.416*Math.cos(angle))
+    }
+    a.material.opacity*=1-rush;contact.material.opacity*=1-rush;b.material.opacity*=1-rush
+   }else if(id==='ram'){
+    const run=ramp(.13,.309,t)*ramp(.739,.379,t)
+    const leap=ramp(.19,.314,t)*ramp(.53,.325,t)
+    left.position.x=mix(-off,-.581,run)
+    left.position.y+=leap*.803+.12*run*Math.abs(Math.sin(51*t))
+    left.position.z+=.682*run;left.rotation.z=-.527*run
+    a.material.opacity*=1-leap;contact.material.opacity*=1-leap
+   }
+   const dt=t-stunt.fx.hit
+   if(dt>0&&dt<.167){
+    const hop=Math.sin(pi*dt/.167)
+    lamb.position.y+=hop*.738;bag.position.y+=hop*.618
+    contact.material.opacity*=1-hop;a.material.opacity*=1-hop;b.material.opacity*=1-hop
+   }
+   if(id==='heli'||id==='launch'||id==='lens'){
+    left.rotation.z=.215*f;right.rotation.z=-.195*f
+   }
+  }
   return {off,size,space}
  }
  return {left,right,tick,tap(id,now){if(id==='lamb')jump=now;else shake=now}}

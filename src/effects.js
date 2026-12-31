@@ -54,6 +54,15 @@ export function sparkles(c,layout,clock,id,t,burst,reduced){
    let size=u*(.04+.088*rand(i+34))*Math.sin(phase*Math.PI)
    const px=x+(i%2?1:-1)*u*(.87+rand(i+32)*.661+phase*.58)
    const py=y-u*(.821+rand(i+44)*2+phase*1.427)
+   if(g.stunt&&layout.faces){
+    let clear=1
+    for(const face of layout.faces){
+     const dist=Math.hypot(px-face.x,py-face.y)
+     clear=Math.min(clear,ramp(face.r+size*.25,face.r+size*3.6,dist))
+    }
+    if(!clear)continue
+    c.globalAlpha=amp*clear
+   }
    if(mode==='heart')heart(c,px,py,size*1.3,sin(i+elapsed*3)*.4)
    else if(mode==='letter'&&i%3===0){
     c.save();c.translate(px,py);c.rotate(.43*sin(i+4*ct));c.font="1000 "+size*3.1+"px Arial"

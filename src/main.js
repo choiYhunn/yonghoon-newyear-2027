@@ -1,7 +1,9 @@
+import {soundDesk} from './sound.js'
 import {portraitDialog} from './portrait.js'
 import {world} from './world.js'
 import {moves,byId} from './moves.js'
 import {encore,shows} from './encore.js'
+import {stunts,stuntIds,medley} from './stunts.js'
 import {fabrics} from './costumes.js'
 import {decorate,icon} from './icons.js'
 import {sparkles} from './effects.js'
@@ -14,7 +16,7 @@ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
 const touch=matchMedia('(pointer: coarse)').matches
 const fx=ui.canvas.getContext('2d')
 let game,view,layout,clock=0,prev=0,burst,move='',elapsed=0,progress=0,queue=[],sequence=[],paused=false,cycle=false,speed=1
-let outfit=0,hat=0,night=false,sound=false,look=0,noticeTimer,greetingTime=Infinity,drawn='',cardText='새해 복 많이 받으세요!',editing=false
+let outfit=0,hat=0,night=false,look=0,noticeTimer,greetingTime=Infinity,drawn='',cardText='새해 복 많이 받으세요!',editing=false
 const guest={active:false,name:''}
 let portraitRev=0
 function changePortrait(source,name=''){
@@ -53,7 +55,7 @@ const seen=new Set()
 try{for(const id of JSON.parse(localStorage.getItem('yh-2027-moves')||'[]'))if(byId[id])seen.add(id)}catch{}
 decorate()
 $('#bubble').appendChild($('#player'))
-ui.music.volume=.48
+const audioDesk=soundDesk(ui.music,notice)
 const rows=Math.ceil((moves.length+8)/5)
 document.body.style.setProperty('--sheet-height',rows*100+'%')
 const thumb=n=>'<i aria-hidden="true" class="mini" style="--sx:'+n%5*25+'%;--sy:'+Math.floor(n/5)*100/(rows-1)+'%"></i>'
@@ -65,7 +67,7 @@ const moreBadge=document.createElement('b')
 moreBadge.id='new-count';moreBadge.setAttribute('aria-hidden','true')
 $('#more').append(moreBadge)
 function updateBadge(){
- const left=encore.filter(m=>!seen.has(m.id)).length
+ const left=moves.filter(m=>m.genre&&!seen.has(m.id)).length
  moreBadge.hidden=!left
  moreBadge.textContent='+'+left
  $('#more').setAttribute('aria-label',left?'더보기, 새 동작 '+left+'개 남음':'더보기')
@@ -87,22 +89,13 @@ function speak(text=normal,ttl=Infinity){
 }
 function resize(){
  const {width:w,height:h}=$('#app').getBoundingClientRect()
- game.resize(w,h,devicePixelRatio||1,h-$('.dock').getBoundingClientRect().top)
+ const dock=h-$('.dock').getBoundingClientRect().top
+ $('#app').style.setProperty('--dock-edge',dock+'px')
+ const bar=parseFloat(getComputedStyle($('#app')).getPropertyValue('--stunt-bar'))||0
+ game.resize(w,h,devicePixelRatio||1,dock,bar)
  const ratio=Math.min(2,devicePixelRatio||1)
  ui.canvas.width=w*ratio;ui.canvas.height=h*ratio
  fx.setTransform(ratio,0,0,ratio,0,0)
-}
-function syncSound(){
- $('#sound').title=sound?'소리 끄기':'소리 켜기'
- $('#sound').setAttribute("aria-label",$('#sound').title)
- html($('#sound'),icon(sound?'sound':'mute'))
-}
-async function toggleMusic(){
- sound=!sound
- if(sound){
-  try{await ui.music.play()}catch{sound=false;notice("소리를 켜려면 다시 눌러 주세요.")}
- }else ui.music.pause()
- syncSound()
 }
 function setNight(on){
  night=on;document.body.classList.toggle('night',on)
@@ -111,7 +104,9 @@ function setNight(on){
  $('#night').setAttribute('aria-label',on?'낮 풍경으로 전환':'밤 풍경으로 전환')
 }
 function panel(title,kind,content){
+ audioDesk.closeMixer();audioDesk.stop()
  $('#title').textContent=title
+ $('#rush').hidden=kind!=='moves'
  ui.dlg.dataset.kind=kind
  html(ui.content,content)
  if(!ui.dlg.open)ui.dlg.showModal()
@@ -125,7 +120,7 @@ ui.dlg.addEventListener('click',e=>{
 })
 ui.dlg.addEventListener('close',()=>{
  $('#movie')?.pause()
- if(sound&&ui.music.paused&&!document.hidden)ui.music.play().catch(()=>{sound=false;syncSound()})
+ audioDesk.background()
  prev=performance.now();editing=false
 })
 $('#close').onclick=close
@@ -133,6 +128,8 @@ $('#close').onclick=close
 function fire(x,y,type){burst={x,y,type,start:clock}}
 function play(id,next=[],loop=false){
  if(!byId[id])return
+ audioDesk.stop()
+ document.body.classList.toggle('stunting',!!byId[id].stunt)
  move=id;queue=[...next];cycle=loop
  elapsed=progress=0;paused=false
  speak(byId[id].line)
@@ -158,13 +155,14 @@ function finished(){
  }
 }
 function stopMove(){
+ audioDesk.stop();document.body.classList.remove('stunting')
  move='';elapsed=progress=0;paused=false;queue=[];cycle=false
  $$('.dock button').forEach(b=>{b.classList.remove('current');b.removeAttribute('aria-pressed')})
  $('#player').hidden=true;speak()
 }
 function tick(now){
  const dt=prev===0?.016:Math.max(0,Math.min(.12,(now-prev)/1000));prev=now
- const active=!ui.dlg.open&&!paused
+ const active=!ui.dlg.open&&!paused&&!document.hidden
  if(active){
   clock+=dt
   if(move){
@@ -177,6 +175,7 @@ function tick(now){
   }
   if(clock>greetingTime)speak()
  }
+ audioDesk.tick(byId[move],progress,active,speed)
  layout=game.draw(move,progress,reduced?0:clock,dt,look)
  const {lamb,bag,top,zoom,unit,h,w}=layout
  const safeTop=h<=540?38:Math.max(w<701?135:104,top)
@@ -212,10 +211,10 @@ function openWardrobe(){
 }
 
 const genres=[...new Set(encore.map(m=>m.genre))]
-const tabs=['기본','신상',...genres,'전체']
+const tabs=['기본','폭주','신상',...genres,'전체']
 const firstUp=['grow','envelope','bug','aura','ie','slick','jegi','deploy','phone','fan','logout','cheer']
-const fresh=[...firstUp.map(id=>byId[id]),...encore.filter(m=>!firstUp.includes(m.id))]
-const library=key=>key==='신상'?fresh:key==='기본'?moves.filter(m=>!m.genre):key==='전체'?moves:encore.filter(m=>m.genre===key)
+const fresh=[...stunts,...firstUp.map(id=>byId[id]),...encore.filter(m=>!firstUp.includes(m.id))]
+const library=key=>key==='폭주'?stunts:key==='신상'?fresh:key==='기본'?moves.filter(m=>!m.genre):key==='전체'?moves:encore.filter(m=>m.genre===key)
 const tileFor=id=>thumb(moves.indexOf(byId[id]))
 let lastPick=''
 function openMoves(){
@@ -240,6 +239,7 @@ function openMoves(){
   $('#stories').setAttribute('aria-pressed',showing)
   html($('#stories'),icon('play')+(showing?'동작 보기':'상황극 '+shows.length))
   $('#filters').hidden=showing
+  $('#rush').hidden=editing||showing
   for(const el of $$('[data-tab]'))el.setAttribute('aria-pressed',el.dataset.tab===shelf)
   $('#sequence').hidden=!editing
   html($('#sequence'),sequence.length?sequence.map((id,i)=>'<button data-del="'+i+'" aria-label="'+(i+1)+'번째 '+byId[id].name+' 빼기">'+(i+1)+'. '+byId[id].name+icon('close')+'</button>').join(''):'<p class="small">동작을 차례로 골라 보세요. 최대 8개까지 담을 수 있어요.</p>')
@@ -270,6 +270,7 @@ function openMoves(){
  $('#makeSeq').onclick=()=>{editing=!editing;showing=false;render()}
  $('#sequence').onclick=e=>{let b=e.target.closest('[data-del]');if(b){sequence.splice(+b.dataset.del,1);render()}}
  const perform=ids=>{const loop=$('#repeat').checked;lastPick=ids[0];close();play(ids[0],ids.slice(1),loop)}
+ $('#rush').onclick=()=>perform(medley)
  list.onclick=e=>{
   const item=e.target.closest('[data-show]')
   if(item){perform(shows[+item.dataset.show][2]);return}
@@ -315,7 +316,7 @@ function fortune(){
 }
 const film='assets/yonghoon-2027.mp4'
 function movie(){
- ui.music.pause()
+ audioDesk.background(false)
  panel('용훈이의 새해 영상','film',
  '<video id="movie" playsinline controls preload="metadata"></video>'+
  '<p class="small film-info">정장 인사부터 세배, L을 가져가, 그랜절, 손하트까지 담은 16.5초 영상이에요.</p>'+
@@ -329,7 +330,7 @@ function movie(){
   document.body.appendChild(a);a.click();a.remove()
  }
  $('#backToCard').onclick=()=>{
-  player.pause();if(sound)ui.music.play().catch(()=>{});takePhoto()
+  player.pause();audioDesk.background();takePhoto()
  }
 }
 function takePhoto(){
@@ -372,7 +373,7 @@ function takePhoto(){
  }catch{}
 }
 function help(){
- panel('이렇게 놀아 보세요','help','<ul class="how"><li><b>내 얼굴로 놀기</b>내 얼굴에서 사진을 고르고 노란 선에 눈을 맞추세요. 얼굴 변경에서 지우거나 페이지를 닫으면 사진이 사라져요.</li><li><b>한 바퀴 돌려 보기</b>화면을 끌어 돌리고, 휠이나 두 손가락으로 크기를 바꿔 보세요. 캐릭터를 톡 누르면 손을 흔들어요.</li><li><b>꼬마 양과 복주머니</b>양을 눌러 함께 뛰고, 복주머니에서 뽑은 덕담을 연하장에 담을 수 있어요.</li><li><b>새 동작 찾기</b>더보기는 항상 기본 동작부터 열려요. 신상을 누르면 새로 추가한 36개를 모아 볼 수 있어요.</li><li><b>상황극 한 편 보기</b>더보기에서 상황극을 눌러 보세요. 여러 동작을 한 이야기로 이어서 보여 줘요. 랜덤은 지금 고른 분류에서 안 본 동작을 먼저 뽑아요.</li><li><b>나만의 안무 만들기</b>더보기에서 이어 붙이기를 켜고 동작을 차례로 고르세요. 같은 동작도 여러 번 담을 수 있어요.</li><li><b>딱 그 순간을 남기기</b>동작 중 일시 정지를 누른 뒤 사진을 찍어 보세요. 문구는 48자까지 쓸 수 있어요. 용훈이 모드의 ‘새해 영상 보기’에서 인사 영상도 저장할 수 있어요.</li><li class="small">방향키로 회전 · 숫자 1~5로 동작 · 스페이스로 일시 정지 · R로 초기화</li></ul>')
+ panel('이렇게 놀아 보세요','help','<ul class="how"><li><b>내 얼굴로 놀기</b>내 얼굴에서 사진을 고르고 노란 선에 눈을 맞추세요. 얼굴 변경에서 지우거나 페이지를 닫으면 사진이 사라져요.</li><li><b>배경음과 효과음</b>오른쪽 위 스피커를 누르면 소리가 켜져요. 아래에 뜨는 스위치 두 개로 음악과 효과음을 따로 고를 수 있어요.</li><li><b>한 바퀴 돌려 보기</b>화면을 끌어 돌리고, 휠이나 두 손가락으로 크기를 바꿔 보세요. 캐릭터를 톡 누르면 손을 흔들어요.</li><li><b>꼬마 양과 복주머니</b>양을 눌러 함께 뛰고, 복주머니에서 뽑은 덕담을 연하장에 담을 수 있어요.</li><li><b>새 동작 찾기</b>더보기는 항상 기본 동작부터 열려요. 폭주에서 헬리콥터와 토네이도 등 12개를 골라 보세요. 폭주 메들리를 누르면 6개가 줄줄이 나와요.</li><li><b>상황극 한 편 보기</b>더보기에서 상황극을 눌러 보세요. 여러 동작을 한 이야기로 이어서 보여 줘요. 랜덤은 지금 고른 분류에서 안 본 동작을 먼저 뽑아요.</li><li><b>나만의 안무 만들기</b>더보기에서 이어 붙이기를 켜고 동작을 차례로 고르세요. 같은 동작도 여러 번 담을 수 있어요.</li><li><b>딱 그 순간을 남기기</b>동작 중 일시 정지를 누른 뒤 사진을 찍어 보세요. 문구는 48자까지 쓸 수 있어요. 용훈이 모드의 ‘새해 영상 보기’에서 인사 영상도 저장할 수 있어요.</li><li class="small">방향키로 회전 · 숫자 1~5로 동작 · 스페이스로 일시 정지 · R로 초기화</li></ul>')
 }
 function reset(){
  stopMove();speed=1;sequence=[];outfit=hat=0;look=0;burst=null;game.reset();setNight(false);game.dress(0,0)
@@ -439,7 +440,7 @@ function controls(){
 async function start(){
  game=await world(ui.stage);view=game.view;resize();tick(performance.now())
  window.addEventListener('resize',resize)
- $('#sound').onclick=toggleMusic;$('#reset').onclick=reset;$('#night').onclick=()=>setNight(!night)
+ $('#reset').onclick=reset;$('#night').onclick=()=>setNight(!night)
  $('#face').onclick=()=>portraitDialog({panel,close,apply:changePortrait,restore:()=>changePortrait(null),current:guest})
  $('#outfit').onclick=openWardrobe;$('#more').onclick=openMoves
  $('#lamb').onclick=()=>{game.tap('lamb',clock);fire(layout.lamb.x,layout.lamb.y,'love');play('rich');speak('올해는 다 잘될 거양!',3.2)}
@@ -448,10 +449,16 @@ async function start(){
  $$('.dock [data-action]').forEach(b=>b.onclick=()=>play(b.dataset.action))
  controls()
  await document.fonts.ready;resize();ui.loading.hidden=true
+ const requested=new URLSearchParams(location.search).get('play')
+ if(requested==='stunts'||stuntIds.includes(requested)){
+  if(reduced)openMoves()
+  else if(requested==='stunts')play(medley[0],medley.slice(1))
+  else play(requested)
+ }
  document.addEventListener('visibilitychange',()=>{
   prev=performance.now()
-  if(document.hidden)ui.music.pause()
-  else if(sound)ui.music.play().catch(()=>{sound=false;syncSound()})
+  if(document.hidden)audioDesk.stop()
+  audioDesk.background(!document.hidden&&!(ui.dlg.open&&ui.dlg.dataset.kind==='film'))
  })
 }
 start().catch(err=>{
