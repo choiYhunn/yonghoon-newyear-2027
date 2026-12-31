@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#86c9ff">
 <title>용훈이의 새해인사 · 2027</title>
 <meta property="og:title" content="용훈이의 새해인사 · 2027">
-<meta property="og:description" content="나도 한복 입고 세배하기! 내 얼굴로 20가지 동작을 해 보고 연하장을 만들어 보세요.">
+<meta property="og:description" content="나도 한복 입고 세배하기! 내 얼굴로 68가지 동작을 해 보고 연하장을 만들어 보세요.">
 <meta property="og:type" content="website">
 <meta name="description" content="한복 입은 용훈이와 꼬마 양이 전하는 2027년 새해 인사. 동작을 이어 보고 나만의 연하장을 찍어 보세요.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ef4545'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-size='42' fill='white'%3E%E7%A6%8F%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="style.css?v=68">
 </head>
 <body>
 <main id="app">
@@ -23,7 +23,11 @@
       <strong>새해<b>인사</b></strong>
     </h1>
     <div class="top">
-      <button class="orb" id="sound" aria-label="소리 켜기" title="소리 켜기" data-icon="mute"></button>
+      <button class="orb" id="sound" aria-label="소리 켜기" title="소리 켜기" data-icon="mute" aria-controls="mix" aria-expanded="false"></button>
+      <div id="mix" hidden role="group" aria-label="소리 설정">
+        <button id="sfx" aria-pressed="false">효과음<i></i></button>
+        <button id="bgm" aria-pressed="false">배경음<i></i></button>
+      </div>
       <button class="orb" id="reset" aria-label="처음으로" title="처음으로" data-icon="reset"></button>
       <button class="orb camera" id="take" title="연하장 만들기와 인사 영상" aria-label="사진과 영상" data-icon="camera"><span>사진 · 영상</span></button>
     </div>
@@ -46,10 +50,10 @@
   <div id="loading" role="status"><div></div>한복 입는 중…</div>
 </main>
 <dialog id="panel" aria-labelledby="title">
-  <div class="modal-head"><h2 id="title"></h2><button id="close" aria-label="닫기" data-icon="close"></button></div>
+  <div class="modal-head"><h2 id="title"></h2><button id="rush" data-icon="play" hidden>폭주 메들리</button><button id="close" aria-label="닫기" data-icon="close"></button></div>
   <div id="content"></div>
 </dialog>
 <div role="status" id="notice" hidden></div>
 <audio id="song" preload="none" loop src="assets/song.mp3"></audio>
-<script src="app.js?v=56"></script>
+<script src="app.js?v=68"></script>
 </body></html>
