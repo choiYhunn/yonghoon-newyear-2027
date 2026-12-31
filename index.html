@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#86c9ff">
 <title>용훈이의 새해인사 · 2027</title>
+<meta property="og:title" content="용훈이의 새해인사 · 2027">
+<meta property="og:description" content="나도 한복 입고 세배하기! 내 얼굴로 20가지 동작을 해 보고 연하장을 만들어 보세요.">
+<meta property="og:type" content="website">
 <meta name="description" content="한복 입은 용훈이와 꼬마 양이 전하는 2027년 새해 인사. 동작을 이어 보고 나만의 연하장을 찍어 보세요.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ef4545'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-size='42' fill='white'%3E%E7%A6%8F%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -16,7 +19,7 @@
   <canvas id="snow" aria-hidden="true"></canvas>
   <header>
     <h1 class="logo" aria-label="용훈이의 2027 새해인사">
-      <span>용훈이의</span><em>2027</em>
+      <span id="host">용훈이의</span><em>2027</em>
       <strong>새해<b>인사</b></strong>
     </h1>
     <div class="top">
@@ -27,6 +30,7 @@
   </header>
   <div class="bubble" id="bubble" aria-live="polite"><span id="words">새해 <b>복</b> 많이 받으세요!</span></div>
   <aside aria-label="무대 꾸미기">
+    <button class="tool" id="face" aria-label="내 얼굴로 놀기" data-icon="portrait"><span>내 얼굴</span></button>
     <button class="tool" id="outfit" aria-label="옷장 열기" data-icon="hanbok"><span>옷장</span></button>
     <button class="tool" id="night" aria-label="밤 풍경으로 전환" data-icon="moon"><span>밤으로</span></button>
   </aside>

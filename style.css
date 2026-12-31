@@ -189,3 +189,25 @@ select{appearance:none;background:#eef4ff url("data:image/svg+xml,%3Csvg xmlns='
 @media(max-width:700px){.film-link{right:60px;top:16px;font-size:13px;padding:0 10px}.film-link svg{width:13px;height:13px}}
 @media(max-width:370px){#panel[data-kind=card] h2{font-size:19px}.film-link{padding:0 8px}}
 @media(max-width:340px){#panel[data-kind=card] h2{font-size:17px}.film-link{font-size:12px}}
+
+#face.selected{background:#daf2ff;box-shadow:inset 0 0 0 2px #77adff,var(--drop)}
+.guest .mini{background-image:var(--my-poses,none)}
+.fitting .mini{background:radial-gradient(circle at 50% 50%,#a4ccff 12%,transparent 13%);animation:pop .72s infinite}
+#privacy{font-size:15px;color:#384f70}
+#pickPhoto{flex-direction:column;gap:10px;color:#1956bf;background:#eff6ff;border:2px dashed #adc7f4;border-radius:16px;min-height:124px;margin:16px 0 10px}
+#pickPhoto svg{width:42px;height:42px}
+#pickPhoto.compact{border:0;min-height:41px;flex-direction:row;margin:10px 0 6px}
+#pickPhoto.compact svg{width:20px;height:20px}
+#fitMsg{color:#42639c;font-size:14px}
+.editphoto{margin:12px auto 14px;display:flex;align-items:center;gap:16px}
+#cropper{display:block;touch-action:none;cursor:grab;max-height:none;width:min(58%,30.45dvh);height:auto;aspect-ratio:224/272;object-fit:fill;border-radius:19px;box-shadow:0 4px 15px #17406f24}
+#cropper:active{cursor:grabbing}
+.fit-controls{display:flex;flex-direction:column;flex:1;min-width:0;gap:11px}
+.fit-controls label{display:block;font-size:14px}
+.fit-controls input{display:block;width:100%;accent-color:#225fdb;margin:5px 0 0;min-height:22px}
+.fit-controls button{min-height:36px;padding:0 8px;font-size:14px}
+#fitArea>label{font-size:14px;margin-bottom:6px}
+#tryFace,#returnHost{margin-top:12px}
+@media(max-width:700px){.logo #host{letter-spacing:-.02em}#face span{letter-spacing:-.04em}.guest #face span{font-size:12px}.editphoto{gap:11px}aside{top:45%}.guest #face{min-width:50px}#cropper{max-height:none;width:58%}}
+@media(max-height:700px){.editphoto{max-width:340px}#cropper{max-height:none;width:min(60%,155px)}#privacy{font-size:14px}}
+@media(max-height:540px){aside{top:51%;gap:6px}.tool{height:48px}.tool svg{width:24px;height:24px}}
